@@ -1,3 +1,6 @@
 [submodule "engine/archive_engine"]
 	path = engine/archive_engine
 	url = https://github.com/minervarr/src-archive-engine.git
+[submodule "platform/android"]
+	path = platform/android
+	url = https://github.com/minervarr/src-android-kobuzapi-lib.git
