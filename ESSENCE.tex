@@ -1,0 +1,43 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[margin=2.2cm]{geometry}\usepackage{enumitem}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{src\_KobuzapiLib --- ESSENCE}\author{KobuzapiLib}\date{2026-12-26}
+\begin{document}\maketitle
+\section*{What the essential code is}
+A portable C++17 Qobuz API client (port of the Rust library \code{kobuzapi}), identical on Linux, Windows and Android: one static library target \code{kobuzapi\_core} (namespace \code{kb}). The repository root \emph{is} the library (no \code{core/} wrapper): \code{CMakeLists.txt} plus
+\begin{itemize}[nosep]
+\item \code{core/}: errors, \code{Result<T>}, models, JSON helpers, request signing (MD5), credentials (\code{.env}, web-player scraping).
+\item \code{api/}: signed requests, 429 backoff / requests-per-minute throttle, \code{QobuzApiService}.
+\item \code{metadata/}: extractor, performers parsing, TagLib embedder (FLAC Vorbis, MP3 ID3v2).
+\item \code{download/}: track/album/playlist/artist download orchestration (Range resume, retry, cancellation, bounded worker threads).
+\end{itemize}
+
+\section*{What is deliberately NOT inside, and why}
+\begin{itemize}[nosep]
+\item JNI, Java, Gradle, manifest, CA bundle asset: platform glue of a library is documentation. Recipe in \code{doc\_KobuzapiLib/ANDROID\_JNI\_RECIPE.tex}, runnable project in \code{test\_KobuzapiLib/android\_example/}. The library has no JNI so it compiles without a platform SDK.
+\item Build scripts (\code{build.sh}, \code{build.bat}): per platform, now in \code{test\_KobuzapiLib/scripts/}.
+\item Tests: \code{test\_KobuzapiLib} (7 ctest tests). Manual, structure and usage: \code{doc\_KobuzapiLib}.
+\item No platform repository exists or is planned: the library has no interface of its own.
+\end{itemize}
+
+\section*{What each platform must provide}
+\begin{itemize}[nosep]
+\item Linux/Windows: a \code{CURL::libcurl} (the engine falls back to \code{find\_package(CURL)} on desktop) and a TagLib 2 \code{tag} target. If the consumer has not defined \code{tag}, the root \code{CMakeLists.txt} wraps the system \code{TagLib::tag}; so the repository configures standalone.
+\item Android: the JNI/Java layer from the recipe, a PEM CA bundle extracted to app-private storage and its path passed to \code{create}. curl, mbedTLS, utfcpp and TagLib are cross-compiled by the engine.
+\end{itemize}
+
+\section*{Libraries}
+Bundled: \code{third\_party/src\_ArchiveEngine} (submodule of \code{src\_ArchiveEngine}, folder named exactly like its repository; only \code{util}, \code{net} and \code{tag} are built, \code{ARC\_BUILD\_ARCHIVE} is forced OFF; \code{fs} is built too because it is ON by default and costs nothing). Vendored: \code{third\_party/nlohmann/json.hpp} (nlohmann/json 3.11.3, single header, MIT). Downloaded at build time on Android only: mbedTLS 3.6.2, curl 8.11.1, utfcpp 4.0.6, TagLib 2.0.2.
+
+\section*{How another application embeds it}
+Add this repository as a submodule named \code{src\_KobuzapiLib}, run \code{git submodule update --init} inside it, and write \code{add\_subdirectory(<path>/src\_KobuzapiLib)}; link \code{kobuzapi\_core}. If you already built curl/TagLib in your project, define \code{CURL::libcurl} and \code{tag} before that line. Include \code{<api/service.hh>}, \code{<download/download.hh>}, etc. The old path \code{<submodule>/core} no longer exists.
+
+\section*{Decisions}
+\begin{itemize}[nosep]
+\item 2026-12-26: \code{core/} flattened to the root; the inner folder \code{core/core} became \code{core/} (so includes such as \code{"core/errors.hh"} are unchanged). Undo: move the folders back into \code{core/}.
+\item 2026-12-26: \code{platform/android} submodule removed (dependency goes upward only; glue is documentation). The GitHub repo \code{src\_android\_KobuzapiLib} is untouched.
+\item 2026-12-26: submodule \code{engine/archive\_engine} renamed to \code{third\_party/src\_ArchiveEngine} (folder named like its repo; \code{third\_party/} already holds the vendored json, and the one-folder \code{engine/} wrapper disappears). Pointer bumped to the flattened \code{src\_ArchiveEngine} (85bddc1). The \code{.gitmodules} section name was changed to match the path.
+\item 2026-12-26: \code{scripts/} moved to \code{test\_}: build scripts are per platform.
+\item 2026-12-26: root \code{CMakeLists.txt} gained a system-TagLib fallback so the repository configures standalone; it is skipped on Android and whenever the consumer already defines \code{tag}.
+\end{itemize}
+\end{document}
